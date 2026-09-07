@@ -1,0 +1,14 @@
+Handle,Title,Vendor,Type,Option1 Name,Option1 Value,Variant SKU,Variant Price,Variant Barcode,Product Category,Status
+canvas-tote-bag-1,Canvas Tote Bag,Acme Goods,Bag,Color,Natural,TOTE-NAT-01,25.00,012345678905,"Apparel & Accessories > Handbags, Wallets & Cases > Handbags",active
+canvas-tote-bag-2,Canvas Tote Bag,Acme Goods,Bag,Color,Natural,TOTE-NAT-01,25.00,012345678905,,active
+ceramic-mug,Ceramic Mug,Acme Goods,Mug,Size,12oz,MUG-12-01,14.00,098765432109,Home & Garden > Kitchen & Dining > Tableware > Drinkware,active
+ceramic-mug-set,Ceramic Mug Set,Acme Goods,Mug,Size,Set of 4,MUG-SET-01,42.00,,,active
+trailblazer-pro,Trailblazer Pro,Acme Goods,Running Shoe,Size,9,SHOE-TBP-9,120.00,011122233344,Apparel & Accessories > Shoes,active
+trailblazer-pro,Trailblazer Pro,Acme Goods,Running Shoe,Size,10,SHOE-TBP-10,120.00,011122233345,Apparel & Accessories > Shoes,active
+trailblazer-pro-max,Trailblazer Pro Max,Acme Goods,Running Shoe,Size,9,SHOE-TBPM-9,145.00,,,active
+wool-throw-blanket,Merino Wool Throw Blanket,Acme Goods,Blanket,Color,Cream,BLK-WOOL-CRM,89.00,022233344455,Home & Garden > Linens & Bedding > Throws,active
+wool-throw-blanket,Merino Wool Throw Blanket,Acme Goods,Blanket,Color,Charcoal,BLK-WOOL-CHR,89.00,022233344456,Home & Garden > Linens & Bedding > Throws,active
+candle-lavender,New! Amazing Comfort Candle,Acme Goods,Candle,Scent,Lavender,CAN-LAV-01,22.00,,,active
+candle-vanilla,New! Amazing Comfort Candle Vanilla,Acme Goods,Candle,Scent,Vanilla,CAN-VAN-01,22.00,,,active
+candle-sandalwood,Sandalwood Candle,Acme Goods,Candle,Scent,Sandalwood,CAN-SAN-01,24.00,033344455566,,active
+orphan-product,Mystery Item,Acme Goods,Gadget,Title,Default Title,GAD-001,15.00,044455566677,Electronics,draft
