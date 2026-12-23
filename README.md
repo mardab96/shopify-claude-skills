@@ -1,5 +1,7 @@
 # 15 Claude Skills for Shopify
 
+Full guide: [15 Claude Skills for Shopify](https://adlume.co/blog/shopify-claude-skills/) on the AdLume blog.
+
 A pack of 15 production-ready Claude Skills for running a Shopify store's
 performance marketing work: the product data feeding a Shopping or catalog
 campaign, whether the purchases reported by an ad platform can be trusted,
