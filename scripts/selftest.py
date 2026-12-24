@@ -184,6 +184,24 @@ def test_totals_row_is_not_a_platform() -> None:
     check("Total: reported" not in out and "totals row left out" in out, f"totals row read as a platform: {out}")
 
 
+def test_unclear_numbers_stop_the_run() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "report.csv"
+        orders = Path(tmp) / "orders.csv"
+        orders.write_text("Name,Financial Status\n#1,paid\n", encoding="utf-8")
+        for purchases, value, readable in (
+            ("1,234", "1,234.56", True), ("12", "1,23,456.78", True), ("12,00", "300", False),
+            ("5.000", "300", False), ("12", "1.234,56", False),
+        ):
+            report.write_text(
+                "platform,purchases,value,shopify_attributed_orders,attribution_basis\n"
+                f'Meta,"{purchases}","{value}",1,SA export\n',
+                encoding="utf-8",
+            )
+            rc, out = run(["scripts/order_ad_reconciliation.py", str(orders), str(report)])
+            check((rc == 0) == readable, f"purchases {purchases}, value {value}: exit {rc}: {out}")
+
+
 def test_order_ad_reconciliation() -> None:
     rc, out = run(["scripts/order_ad_reconciliation.py", str(ORDERS), str(PLATFORM_REPORT)])
     check(rc == 0, f"order_ad_reconciliation.py exited {rc} on the sample exports")
@@ -263,6 +281,7 @@ def main() -> int:
     test_duplicate_title_audit()
     test_order_ad_reconciliation()
     test_totals_row_is_not_a_platform()
+    test_unclear_numbers_stop_the_run()
     test_worked_examples_match_scripts()
     test_threshold_agreement()
 

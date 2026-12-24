@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 - 2026-12-24
+
+- `order_ad_reconciliation.py` now stops instead of guessing when a number has a decimal comma, such as `12,00`, or orders have a dot between thousands, such as `5.000`. Before, it read 1200 and 5. Export your file with a decimal point and no dot between thousands.
+
 ## 1.0.1 - 2026-10-12
 
 - README install block no longer copies repo-only files into `~/.claude/skills`.

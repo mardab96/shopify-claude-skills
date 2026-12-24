@@ -52,7 +52,15 @@ def require_columns(headers: list[str], required: set[str], label: str) -> None:
 
 
 def number(value: str | None, field: str, row_number: int, whole: bool = False) -> float:
-    text = (value or "").replace(",", "").strip()
+    text = (value or "").strip()
+    if re.search(r"\..*,|,(?!\d{3}(?!\d))[^,]*$", text) or (
+        whole and re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+", text)
+    ):
+        raise ValueError(
+            f"platform row {row_number}: {field} {text} uses a decimal comma or a dot between "
+            "thousands; export it as 1234.56"
+        )
+    text = text.replace(",", "")
     try:
         parsed = float(text)
     except ValueError as exc:
