@@ -5,7 +5,7 @@ description: Reads a PageSpeed Insights result and the visible content of a Shop
 
 # Product Page Paid Traffic Check
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -95,6 +95,8 @@ Then `What this could not see`, `Missing data`, `Approval gates` (this skill
 edits no theme file and changes no page).
 
 ## Practical example
+
+Illustrative made-up case, not a real account.
 
 Product page for a hero SKU about to receive a new Meta campaign's traffic.
 

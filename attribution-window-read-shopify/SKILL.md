@@ -5,7 +5,7 @@ description: Reads two conversion numbers that were pulled on different attribut
 
 # Attribution Window Read
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -25,20 +25,20 @@ difference alone accounts for a gap.
 
 ## Required input
 
-- The two figures being compared, each with its attribution window and
-  timezone stated. If either figure's window is unstated, name that as the
-  first fix needed before any read is possible.
-- If comparing against a Shopify order count: the date range and whether it
-  reflects `Created at` or a later fulfillment/payment-capture timestamp.
-- Without both windows named, this skill will not assume a default; it will
-  say which window is missing and refuse to characterize the gap as
+- The two figures being compared, each with its date range, attribution window,
+  timezone, and attribution model stated. If either figure's window, period,
+  or model is unstated, name that as the first fix needed before any read is
+  possible.
+- If comparing against a Shopify order count: whether it reflects `Created at`
+  or a later fulfillment/payment-capture timestamp.
+- Without both windows, periods, and models named, this skill will not assume a
+  default; it will say what is missing and refuse to characterize the gap as
   explained or unexplained.
 
 ## Analysis workflow
 
-1. State both windows explicitly, including whether each is click-through,
-   view-through, or both, and the attribution model (last-click, data-driven,
-   or platform-default).
+1. State both date ranges, windows, timezones, and attribution models
+   explicitly, including whether each is click-through, view-through, or both.
 2. Compare each stated window against `attribution.platform_default_window`
    (Meta's default). A window that differs from the default was likely
    changed deliberately or inherited from an account-level setting change;
@@ -51,18 +51,22 @@ difference alone accounts for a gap.
    this is a settlement-lag explanation, not an attribution-window one, but
    it is checked in the same pass since both produce the same symptom
    (Shopify appears to lag the platform).
-4. Estimate, in plain terms, the DIRECTION a window difference should push
+4. Before assigning a window verdict, confirm that the date ranges cover the
+   same period and that the attribution models are comparable. Different
+   periods or non-comparable models are `needs_data`; do not attribute their
+   gap to window length alone.
+5. Estimate, in plain terms, the DIRECTION a window difference should push
    the gap: a shorter window (1-day click) will always report FEWER
    conversions than a longer one (7-day click) for the same underlying
    activity, never more. If the actual gap runs the opposite direction from
    what the window difference predicts, the window is not the explanation
    and something else is.
-5. If both windows are identical and the gap persists, state plainly that
+6. If both windows are identical and the gap persists, state plainly that
    attribution window is ruled out as the cause and route the comparison to
    `purchase-event-audit-shopify` or `orders-versus-ad-platform-shopify` as
    appropriate, rather than attempting a diagnosis this skill has no data
    for.
-6. If a setting change date is known (an account owner switched Meta's
+7. If a setting change date is known (an account owner switched Meta's
    attribution setting on a specific date), split the comparison at that
    date and note that before/after figures either side of it are not
    comparable to each other without adjustment.
@@ -78,8 +82,9 @@ difference alone accounts for a gap.
 - Windows are identical and a gap still exists: `not_a_window_issue`, route
   to `purchase-event-audit-shopify` (single platform) or
   `orders-versus-ad-platform-shopify` (cross-platform).
-- Either figure's window or timezone was not stated: `needs_data`, no verdict
-  produced until both are named.
+- Either figure's period, window, timezone, or attribution model was not
+  stated, or the periods/models are not comparable: `needs_data`, no verdict
+  produced until the comparison basis is aligned.
 - Shopify-side figure pulled inside `attribution.order_settlement_lag_hours`
   of the comparison: named as a confound in the same output, not silently
   absorbed into the "explained by window" verdict.
@@ -99,6 +104,8 @@ predicts, and the verdict.
 Then `What this could not see`, `Missing data`, `Approval gates`.
 
 ## Practical example
+
+Illustrative made-up case, not a real account.
 
 Store reports Meta conversions "dropped" from a prior week. Prior week's
 figure was pulled under a 28-day click / 1-day view window (a custom setting

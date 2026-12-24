@@ -5,7 +5,7 @@ description: Composes the other 14 skills' findings into one weekly readout nami
 
 # The Weekly Shopify Readout
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 This skill composes the outputs of the other 14 skills in this pack; it does
 not run its own analysis workflow against a raw export.
 
@@ -45,11 +45,11 @@ says so rather than filling the gap with its own read of the raw export.
 4. Group findings into four sections matching the pack's own structure: feed
    and catalog (skills 1 to 5), measurement (skills 6 to 9), product page
    (skills 10 to 12), and channel connections (skills 13 to 14).
-5. Within each section, lead with anything carrying a `policy_risk`,
-   `broken`, or `hold` verdict from an input skill; these are the items with
-   a deadline-shaped cost (an ad running on a price checkout will not
-   honor, a feed connection actively erroring) and belong first regardless
-   of section order.
+5. Within each section, lead with anything carrying a `policy_risk`, `broken`,
+   `distrust_for_budgeting`, or `hold` verdict from an input skill; these are
+   the items with a deadline-shaped cost (an ad running on a price checkout
+   will not honor, a feed connection actively erroring) and belong first
+   regardless of section.
 6. Name which of the 14 skills were NOT run this week, as a short list, so
    the reader knows what this readout cannot speak to, rather than reading
    silence as "nothing wrong there".
@@ -64,8 +64,8 @@ says so rather than filling the gap with its own read of the raw export.
   finding to a stated fact.
 - Input skill's export older than `readout.stale_input_days`: section marked
   `stale_input`, not silently treated as current.
-- Any `policy_risk`, `broken`, or `distrust_for_budgeting` verdict from an
-  input skill: leads the readout, regardless of which section it came from.
+- Any `policy_risk`, `broken`, `distrust_for_budgeting`, or `hold` verdict from
+  an input skill: leads the readout, regardless of which section it came from.
 - A skill not run this week: named in the "not run" list; this readout never
   substitutes its own analysis for a skill that was not run.
 - Two input skills' findings conflict (for example, `sales-channel-
@@ -89,6 +89,8 @@ readout changes nothing directly; every action it names was already
 scoped as a human action by the skill that found it).
 
 ## Practical example
+
+Illustrative made-up case, not a real account.
 
 Week of 2026-08-24 to 2026-08-30. Four of the 14 input skills were run:
 `merchant-center-disapproval-triage-shopify` (found 34 items missing GTIN,

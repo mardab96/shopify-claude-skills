@@ -1,135 +1,134 @@
 #!/usr/bin/env python3
-"""Deterministic reconciliation for orders-versus-ad-platform-shopify.
+"""Compare platform-reported purchases with supplied Shopify channel attribution.
 
-Owner skill: orders-versus-ad-platform-shopify. That skill produces the
-narrative verdict (which platform to trust for a budget decision, whether a
-discrepancy is plausible multi-touch overlap); this script produces the
-arithmetic: per-platform discrepancy between what a platform reports and what
-Shopify's own `Source` column attributes to it, read against
-`orders.discrepancy_flag` in references/thresholds.md.
+The Shopify Orders ``Source`` field is commonly a sales channel (for example
+web or POS), not proof that paid Google or Meta caused an order. This helper
+therefore uses Orders only to count distinct paid orders by ``Name``. A
+platform report must separately carry the count from Shopify Analytics' *Sales
+attributed to marketing* export for the identical period and store timezone.
 
-Reads:
-  - a Shopify Orders export (Orders > Export, "Orders"), counting rows with
-    Financial Status = paid and attributing each to a platform by matching
-    the Source column against the platform name (case-insensitive substring)
-  - a platform report CSV with columns: platform,purchases,value
+Required Orders columns: ``Name`` and ``Financial Status``. Required platform
+report columns: ``platform``, ``purchases``, ``value``,
+``shopify_attributed_orders``, and ``attribution_basis``. The basis must name
+the supplied Shopify attribution export; this script reports a descriptive
+count gap, never causal credit, incrementality, or a budget action.
 
 Run:
     python3 scripts/order_ad_reconciliation.py [orders.csv] [platform_report.csv]
-
-Defaults to the sample files under examples/ when no paths are given.
 """
 
 from __future__ import annotations
 
 import csv
+import math
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-THRESHOLDS = ROOT / "references" / "thresholds.md"
+THRESHOLDS = ROOT / "references" / "shopify-thresholds.md"
 DEFAULT_ORDERS = ROOT / "examples" / "sample-orders-export.csv"
 DEFAULT_PLATFORM_REPORT = ROOT / "examples" / "sample-ad-platform-report.csv"
 
 
 def parse_threshold_percent(key: str) -> float:
     text = THRESHOLDS.read_text(encoding="utf-8")
-    pattern = rf"\|\s*`{re.escape(key)}`\s*\|\s*\*\*(\d+(?:\.\d+)?)%"
-    match = re.search(pattern, text)
+    match = re.search(rf"\|\s*`{re.escape(key)}`\s*\|\s*\*\*(\d+(?:\.\d+)?)%", text)
     if not match:
         raise ValueError(f"threshold key {key!r} not found in {THRESHOLDS}")
     return float(match.group(1))
 
 
-def load_csv(path: Path) -> list[dict]:
-    with path.open(newline="", encoding="utf-8") as handle:
-        return list(csv.DictReader(handle))
+def load_csv(path: Path) -> tuple[list[dict[str, str]], list[str]]:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        return list(reader), reader.fieldnames or []
 
 
-def paid_orders(rows: list[dict]) -> list[dict]:
-    return [r for r in rows if r.get("Financial Status", "").strip().lower() == "paid"]
+def require_columns(headers: list[str], required: set[str], label: str) -> None:
+    missing = required - set(headers)
+    if missing:
+        raise ValueError(f"{label} lacks required column(s): {', '.join(sorted(missing))}")
 
 
-def attributed_count(rows: list[dict], platform: str) -> int:
-    """Count paid orders whose Source column names this platform.
-
-    Substring match on the platform name, case-insensitive, against Shopify's
-    own `Source` column (e.g. "google / cpc", "facebook / paid"). Rows with no
-    recognizable platform name (direct/none, or a source naming neither
-    platform in the report) are not counted for ANY platform, and are reported
-    separately as unattributed rather than folded into either count.
-    """
-    needle = platform.strip().lower()
-    return sum(1 for r in rows if needle in r.get("Source", "").strip().lower())
-
-
-def unattributed_count(rows: list[dict], platforms: list[str]) -> int:
-    def matches_any(row: dict) -> bool:
-        source = row.get("Source", "").strip().lower()
-        return any(p.strip().lower() in source for p in platforms)
-
-    return sum(1 for r in rows if not matches_any(r))
+def number(value: str | None, field: str, row_number: int, whole: bool = False) -> float:
+    text = (value or "").replace(",", "").strip()
+    try:
+        parsed = float(text)
+    except ValueError as exc:
+        raise ValueError(f"platform row {row_number}: {field} is blank or non-numeric") from exc
+    if not math.isfinite(parsed) or parsed < 0 or (whole and not parsed.is_integer()):
+        qualifier = " a finite non-negative whole number" if whole else " finite and non-negative"
+        raise ValueError(f"platform row {row_number}: {field} must be{qualifier}")
+    return parsed
 
 
-def reconcile(orders_rows: list[dict], platform_rows: list[dict]) -> list[dict]:
-    paid = paid_orders(orders_rows)
-    platforms = [r["platform"] for r in platform_rows]
-    results = []
-    for row in platform_rows:
-        platform = row["platform"]
-        reported = int(row["purchases"])
-        attributed = attributed_count(paid, platform)
-        if attributed == 0:
-            discrepancy_pct = float("inf") if reported else 0.0
-        else:
-            discrepancy_pct = 100.0 * abs(reported - attributed) / attributed
-        results.append(
-            {
-                "platform": platform,
-                "reported": reported,
-                "shopify_attributed": attributed,
-                "discrepancy_pct": discrepancy_pct,
-            }
-        )
+def distinct_paid_orders(rows: list[dict[str, str]]) -> int:
+    names: set[str] = set()
+    for row_number, row in enumerate(rows, start=2):
+        name = row["Name"].strip()
+        if not name:
+            raise ValueError(f"orders row {row_number}: Name is blank")
+        if row["Financial Status"].strip().casefold() == "paid":
+            names.add(name)
+    return len(names)
+
+
+def reconcile(platform_rows: list[dict[str, str]]) -> list[dict[str, object]]:
+    results: list[dict[str, object]] = []
+    for row_number, row in enumerate(platform_rows, start=2):
+        platform = row["platform"].strip()
+        if platform.casefold() in {"total", "totals", "grand total"} or platform.casefold().startswith("total:"):
+            # The report's own sum is not a platform.
+            print(f"NOTE: totals row left out: {platform}", file=sys.stderr)
+            continue
+        basis = row["attribution_basis"].strip()
+        if not platform or not basis:
+            raise ValueError(f"platform row {row_number}: platform and attribution_basis are required")
+        reported = number(row.get("purchases"), "purchases", row_number, whole=True)
+        attributed = number(row.get("shopify_attributed_orders"), "shopify_attributed_orders", row_number, whole=True)
+        number(row.get("value"), "value", row_number)
+        gap = None if attributed == 0 else 100.0 * (reported - attributed) / attributed
+        results.append({"platform": platform, "reported": int(reported), "attributed": int(attributed), "gap": gap, "basis": basis})
     return results
 
 
 def main() -> int:
     orders_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_ORDERS
     platform_path = Path(sys.argv[2]) if len(sys.argv) > 2 else DEFAULT_PLATFORM_REPORT
-
     for path in (orders_path, platform_path):
         if not path.exists():
             print(f"required file not found: {path}")
             return 1
+    try:
+        orders_rows, order_headers = load_csv(orders_path)
+        platform_rows, platform_headers = load_csv(platform_path)
+        require_columns(order_headers, {"Name", "Financial Status"}, "orders export")
+        require_columns(platform_headers, {"platform", "purchases", "value", "shopify_attributed_orders", "attribution_basis"}, "platform report")
+        if not orders_rows or not platform_rows:
+            raise ValueError("orders export and platform report must each contain at least one data row")
+        paid_total = distinct_paid_orders(orders_rows)
+        results = reconcile(platform_rows)
+        if not results:
+            raise ValueError("platform report has no platform row besides the totals row")
+        if any(result["attributed"] > paid_total for result in results):
+            raise ValueError("Shopify attributed orders exceed the distinct paid-order total; check period, timezone, status, or export")
+        floor = parse_threshold_percent("orders.discrepancy_flag")
+    except (OSError, ValueError) as exc:
+        print(f"needs_data: {exc}")
+        return 2
 
-    orders_rows = load_csv(orders_path)
-    platform_rows = load_csv(platform_path)
-    paid = paid_orders(orders_rows)
-    floor = parse_threshold_percent("orders.discrepancy_flag")
-
-    results = reconcile(orders_rows, platform_rows)
-    platforms = [r["platform"] for r in platform_rows]
-    unattributed = unattributed_count(paid, platforms)
-
-    print(f"Shopify paid orders in export: {len(paid)}")
-    print(f"Unattributed (no matching platform in Source): {unattributed}")
-    print(f"Discrepancy floor (orders.discrepancy_flag): {floor:.0f}%\n")
-
-    for r in results:
-        verdict = (
-            "distrust_for_budgeting" if r["discrepancy_pct"] > floor else "healthy"
-        )
-        pct_display = (
-            "inf" if r["discrepancy_pct"] == float("inf") else f"{r['discrepancy_pct']:.1f}%"
-        )
-        print(
-            f"{r['platform']}: reported={r['reported']} "
-            f"shopify_attributed={r['shopify_attributed']} "
-            f"discrepancy={pct_display} verdict={verdict}"
-        )
-
+    print(f"Shopify distinct paid orders in export: {paid_total}")
+    print(f"Descriptive count-gap review floor (orders.discrepancy_flag): {floor:.0f}%")
+    print("Counts require matching period, store timezone, paid status, currency and declared attribution basis; they are not causal credit or incrementality.\n")
+    for result in results:
+        if result["gap"] is None:
+            gap_text, status = "n/a", "needs_data: zero Shopify-attributed orders"
+        else:
+            direction = "platform higher" if result["gap"] > 0 else "platform lower" if result["gap"] < 0 else "equal"
+            gap_text = f"{result['gap']:+.1f}% ({direction})"
+            status = "review" if abs(result["gap"]) > floor else "within review floor"
+        print(f"{result['platform']}: reported={result['reported']} shopify_attributed={result['attributed']} gap={gap_text} status={status} basis={result['basis']}")
     return 0
 
 

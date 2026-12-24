@@ -5,7 +5,7 @@ description: Reads the Google & YouTube or Facebook & Instagram sales channel ap
 
 # Sales Channel Connection Check
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -26,8 +26,9 @@ shopify`) and it does not check a specific discount's sync
 
 - The sales channel app's own overview screen content, pasted or
   transcribed: feed status, product approval count (approved / pending /
-  disapproved), and last successful sync timestamp. See
-  `../references/shopify-exports.md` for exactly where this lives.
+  disapproved), last successful sync timestamp, overview retrieval timestamp,
+  and timezone. See `../references/shopify-exports.md` for exactly where this
+  lives.
 - The current active product count from a Shopify Products export, to
   compare against the channel's reported approved/pending/disapproved total.
 - Without the channel's own overview data, this skill will not infer
@@ -41,20 +42,18 @@ shopify`) and it does not check a specific discount's sync
 2. Compute how long ago the last successful sync happened, and compare
    against `channel.feed_sync_lag_hours`.
 3. Compare the channel's total product count (approved + pending +
-   disapproved) against the Shopify active product count. A material gap
-   here (the channel knows about noticeably fewer products than Shopify has
-   active) points at a scope or filter issue in the channel app's own
-   settings, not a sync timing issue.
+   disapproved) against the Shopify active product count. State the absolute
+   difference and percentage; without the pack's stated materiality threshold,
+   report the difference as context rather than calling it a scope gap.
 4. If feed status itself shows an error state (not just a pending count),
    treat this separately from sync timing; an error state does not resolve
    itself by waiting out `channel.feed_sync_lag_hours`.
 5. If a specific recently added or edited product is the trigger for the
    check, confirm whether enough time has passed since that edit relative to
    `channel.feed_sync_lag_hours` before treating its absence as a defect.
-6. Where the store recently changed plans, domain, or reinstalled the
-   channel app, name that as the most likely cause of a broken (not merely
-   delayed) connection, since these are the events most associated with a
-   full disconnection rather than a sync lag.
+6. Where the store recently changed plans or reinstalled the channel app, name
+   it as context to investigate for a broken connection. Do not infer a
+   domain-change re-verification requirement without current channel evidence.
 7. State the overall verdict distinctly from any individual product's status;
    a healthy connection can still show product-level disapprovals, which are
    a different skill's question once the connection itself is confirmed
@@ -70,11 +69,9 @@ shopify`) and it does not check a specific discount's sync
 - Last successful sync is within `channel.feed_sync_lag_hours` and feed
   status shows no error: `healthy`, even if some individual products show
   disapprovals (route those to `merchant-center-disapproval-triage-shopify`).
-- Channel's total product count differs materially from the Shopify active
-  count: `scope_gap`, named as a channel app setting to review (collection
-  filters, product type exclusions), separate from the sync-timing verdict.
-- Recent plan change, domain change, or app reinstall reported: named as the
-  probable trigger for any `broken` verdict found.
+- Channel's total product count differs from the Shopify active count: report
+  the count and percentage difference; `scope_gap` requires the pack's stated
+  materiality threshold or an observed channel filter/exclusion.
 - Channel overview data not supplied: `needs_data`.
 
 ## Output format
@@ -94,6 +91,8 @@ Then `What this could not see`, `Missing data`, `Approval gates` (no
 reconnection, resync or settings change is performed by this skill).
 
 ## Practical example
+
+Illustrative made-up case, not a real account.
 
 Store reports Shopping impressions dropped to near zero three days after a
 Shopify domain change. Channel overview pasted: feed status "Action

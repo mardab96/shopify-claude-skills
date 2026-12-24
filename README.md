@@ -94,33 +94,44 @@ skills call them.
 
 ```bash
 git clone https://github.com/mardab96/shopify-claude-skills.git
-mkdir -p ~/.claude/skills
+mkdir -p ~/.claude/skills/scripts
 cp -r shopify-claude-skills/*-shopify \
       shopify-claude-skills/references \
-      shopify-claude-skills/scripts \
       shopify-claude-skills/examples \
-      shopify-claude-skills/AGENTS.md \
       ~/.claude/skills/
+cp shopify-claude-skills/scripts/duplicate_title_audit.py \
+   shopify-claude-skills/scripts/order_ad_reconciliation.py \
+   ~/.claude/skills/scripts/
 ```
 
 `*-shopify` with no trailing slash matters on macOS: `*-shopify/` in a `cp
 -r` glob flattens every skill's `SKILL.md` into one file instead of copying
 15 separate folders.
 
-Four of those five lines are not optional, and it is worth knowing why:
+Three of those blocks are not optional, and it is worth knowing why:
 
 - `references` holds every number the skills cite. Without it the thresholds
   do not resolve, and the skills fall back to inventing values, which is the
   exact failure this pack exists to prevent.
-- `scripts` is called by two skills and run by the self-test.
-- `AGENTS.md` holds how the skills compose, including the rule that a live
-  discount past its window is the highest-priority finding in the pack
-  wherever it turns up. Without it you have 15 prompts rather than a system.
+- `scripts` holds the two helpers (`duplicate_title_audit.py`,
+  `order_ad_reconciliation.py`) that two skills call. The self-test and the
+  validator stay in the cloned folder, because other packs ship files with the
+  same names.
 - `examples` holds the sample exports the worked examples run against, and
   the relative paths the skills cite resolve against it as a sibling folder.
 
+`AGENTS.md` stays in the cloned repo as the contributor guide. The rules a skill
+needs at run time, including the rule that a live discount past its window is
+the highest-priority finding in the pack, are written inside the skills.
+
 Start a new Claude Code session afterwards. Skills activate on their own
 when the conversation matches their description.
+
+**Upgrading from an earlier install.** This version renames `references/thresholds.md` to `references/shopify-thresholds.md`. Several packs in this series used the plain name, and a shared `~/.claude/skills/references/` kept whichever pack was installed last. The `cp` commands above add the new file and remove nothing, so an older `~/.claude/skills/references/thresholds.md` stays in place. Do not delete it blindly: it may belong to another pack or be your own edit.
+
+1. Hash the installed file: `shasum -a 256 ~/.claude/skills/references/thresholds.md`.
+2. Hash this pack's earlier copy from the repo history: `git -C shopify-claude-skills show $(git -C shopify-claude-skills rev-list -1 HEAD -- references/thresholds.md)~1:references/thresholds.md | shasum -a 256`.
+3. Same hash: it is this pack's earlier file and this pack no longer cites it, so you may delete it by hand. Different hash, or you edited it: keep it, or move it to a backup folder.
 
 ### Other clients
 
@@ -130,7 +141,7 @@ keeping `references/` and `scripts/` as siblings of the skill folders.
 ## How thresholds work
 
 Every number in this pack lives in exactly one place:
-`references/thresholds.md`. Skills cite it by key rather than restating the
+`references/shopify-thresholds.md`. Skills cite it by key rather than restating the
 value, so a threshold cannot drift between two skills that both depend on
 it. The pack validator fails the build if a skill restates a pinned value
 instead of citing its key.
@@ -202,7 +213,11 @@ because a threshold applied outside its band is worse than no threshold:
 
 ## Running the gates yourself
 
+Run these from inside the cloned folder. The install commands above do not copy
+them into `~/.claude/skills/`, because other packs ship files with the same names.
+
 ```bash
+cd shopify-claude-skills
 python3 scripts/validate-skills.py   # structure, unique triggers, threshold citations
 python3 scripts/selftest.py          # scripts, thresholds and worked examples agree
 ```
@@ -212,7 +227,7 @@ itself. It recomputes `duplicate_title_audit.py`'s duplicate-share
 arithmetic with a different grouping route and asserts the two agree. It
 recomputes `order_ad_reconciliation.py`'s per-platform discrepancy with a
 ratio formula instead of the script's difference formula and asserts they
-land on the same figure. It re-parses `references/thresholds.md`
+land on the same figure. It re-parses `references/shopify-thresholds.md`
 independently of both scripts and asserts they resolved the same values, so
 a number changed there turns the suite red instead of silently changing the
 code and its test together. It asserts every transcript line quoted in

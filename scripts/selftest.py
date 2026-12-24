@@ -18,7 +18,7 @@ deterministic, not that it is correct.
     are algebraically identical but arrived at differently enough to catch a
     transcription slip in either script.
   - Every threshold cited by either script is re-parsed here independently
-    from references/thresholds.md and asserted equal to what the script
+    from references/shopify-thresholds.md and asserted equal to what the script
     itself resolved, so a value changed in the thresholds file turns this
     suite red rather than silently changing the code and its test together.
   - The refusal paths are asserted, not just the happy paths: a missing
@@ -39,6 +39,7 @@ import csv
 import re
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -47,7 +48,7 @@ EX = ROOT / "examples"
 PRODUCTS = EX / "sample-products-export.csv"
 ORDERS = EX / "sample-orders-export.csv"
 PLATFORM_REPORT = EX / "sample-ad-platform-report.csv"
-THRESHOLDS = ROOT / "references" / "thresholds.md"
+THRESHOLDS = ROOT / "references" / "shopify-thresholds.md"
 FEED_WORKED_EXAMPLE = EX / "worked-example-feed-and-catalog.md"
 ORDERS_WORKED_EXAMPLE = EX / "worked-example-orders-reconciliation.md"
 
@@ -139,30 +140,48 @@ def test_duplicate_title_audit() -> None:
     check(rc_missing != 0, "duplicate_title_audit.py did not fail on a missing file")
     check("not found" in out_missing, "missing-file message does not explain the failure")
 
+    # No active product means no share, not a 0% share that reads as a pass.
+    with tempfile.TemporaryDirectory() as tmp:
+        blank = Path(tmp) / "products.csv"
+        blank.write_text("Handle,Title,Status\na,Red Mug,\nb,Red Mug,\n", encoding="utf-8")
+        rc_blank, out_blank = run(["scripts/duplicate_title_audit.py", str(blank)])
+    check(rc_blank == 2 and "needs_data" in out_blank, f"blank Status read as a result: {out_blank}")
+
 
 # --- order_ad_reconciliation.py, re-derived independently ------------------
 
 def independent_reconciliation() -> dict[str, dict]:
-    orders_rows = read_csv(ORDERS)
     platform_rows = read_csv(PLATFORM_REPORT)
-    paid = [r for r in orders_rows if r.get("Financial Status", "").strip().lower() == "paid"]
-
     results: dict[str, dict] = {}
     for row in platform_rows:
         platform = row["platform"]
         reported = int(row["purchases"])
-        # Independent route: Counter over Source substrings instead of the
-        # script's sum(1 for r in rows if needle in source).
-        sources = Counter(r.get("Source", "").strip().lower() for r in paid)
-        attributed = sum(count for src, count in sources.items() if platform in src)
-        # Algebraically identical to abs(reported - attributed) / attributed,
-        # reached via a ratio instead of a difference, on purpose.
-        if attributed == 0:
-            discrepancy = float("inf") if reported else 0.0
-        else:
-            discrepancy = abs(reported / attributed - 1) * 100.0
-        results[platform] = {"reported": reported, "attributed": attributed, "discrepancy": discrepancy}
+        attributed = int(row["shopify_attributed_orders"])
+        discrepancy = None if attributed == 0 else (reported / attributed - 1) * 100.0
+        results[platform] = {
+            "reported": reported,
+            "attributed": attributed,
+            "discrepancy": discrepancy,
+            "basis": row["attribution_basis"],
+        }
     return results
+
+
+def test_totals_row_is_not_a_platform() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "report.csv"
+        orders = Path(tmp) / "orders.csv"
+        orders.write_text(
+            "Name,Financial Status\n#1,paid\n#2,paid\n#3,paid\n", encoding="utf-8"
+        )
+        report.write_text(
+            "platform,purchases,value,shopify_attributed_orders,attribution_basis\n"
+            "Meta,3,300,2,SA export\nTotal,3,300,2,SA export\n",
+            encoding="utf-8",
+        )
+        rc, out = run(["scripts/order_ad_reconciliation.py", str(orders), str(report)])
+    check(rc == 0 and "Meta: reported=3" in out and "gap=+50.0%" in out, f"3 against 2 is +50%: {out}")
+    check("Total: reported" not in out and "totals row left out" in out, f"totals row read as a platform: {out}")
 
 
 def test_order_ad_reconciliation() -> None:
@@ -171,40 +190,23 @@ def test_order_ad_reconciliation() -> None:
 
     independent = independent_reconciliation()
     floor = parse_threshold_percent("orders.discrepancy_flag")
-
     for platform, expected in independent.items():
         line_match = re.search(
             rf"{re.escape(platform)}: reported=(\d+) shopify_attributed=(\d+) "
-            rf"discrepancy=([\d.]+|inf)% verdict=(\w+)",
+            rf"gap=([+-][\d.]+)% \(([^)]+)\) status=(.*?) basis=(.+)",
             out,
         )
         check(bool(line_match), f"no output line found for platform {platform!r}")
         if not line_match:
             continue
-        reported, attributed, discrepancy_str, verdict = line_match.groups()
-        check(
-            int(reported) == expected["reported"],
-            f"{platform}: script reported={reported}, independent says {expected['reported']}",
-        )
-        check(
-            int(attributed) == expected["attributed"],
-            f"{platform}: script shopify_attributed={attributed}, "
-            f"independent says {expected['attributed']}",
-        )
-        if discrepancy_str != "inf":
-            check(
-                abs(float(discrepancy_str) - expected["discrepancy"]) < 0.05,
-                f"{platform}: script discrepancy={discrepancy_str}%, "
-                f"independent recompute says {expected['discrepancy']:.1f}%",
-            )
-        expected_verdict = (
-            "distrust_for_budgeting" if expected["discrepancy"] > floor else "healthy"
-        )
-        check(
-            verdict == expected_verdict,
-            f"{platform}: script verdict={verdict}, expected {expected_verdict} "
-            f"against orders.discrepancy_flag={floor}%",
-        )
+        reported, attributed, discrepancy_str, direction, status, basis = line_match.groups()
+        check(int(reported) == expected["reported"], f"{platform}: reported count differs")
+        check(int(attributed) == expected["attributed"], f"{platform}: Shopify count differs")
+        check(abs(float(discrepancy_str) - expected["discrepancy"]) < 0.05,
+              f"{platform}: displayed gap differs from independent recompute")
+        expected_status = "review" if abs(expected["discrepancy"]) > floor else "within review floor"
+        check(status == expected_status, f"{platform}: status={status}, expected {expected_status}")
+        check(basis == expected["basis"], f"{platform}: displayed attribution basis differs")
 
     rc_missing, out_missing = run(["scripts/order_ad_reconciliation.py", "examples/nope.csv"])
     check(rc_missing != 0, "order_ad_reconciliation.py did not fail on a missing file")
@@ -260,6 +262,7 @@ def test_threshold_agreement() -> None:
 def main() -> int:
     test_duplicate_title_audit()
     test_order_ad_reconciliation()
+    test_totals_row_is_not_a_platform()
     test_worked_examples_match_scripts()
     test_threshold_agreement()
 

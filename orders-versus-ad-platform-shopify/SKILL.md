@@ -5,7 +5,7 @@ description: Reconciles Shopify's own channel-attributed order count and revenue
 
 # Orders Versus Ad Platform
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 The deterministic reconciliation math for this skill runs through
 `../scripts/order_ad_reconciliation.py`; this skill produces the narrative
@@ -27,61 +27,45 @@ Shopify-total reconciliation, not the single-platform event check.
 ## Required input
 
 - A Shopify Orders export (Orders > Export) for the period, with `Name`,
-  `Created at`, `Financial Status`, `Total`, `Source`. See
-  `../references/shopify-exports.md`.
+  `Created at`, `Financial Status`, `Total`, and `Currency`. `Source` is often
+  a sales channel, not paid-ad attribution, so it is not a platform-credit
+  input. See `../references/shopify-exports.md`.
 - Each ad platform's reported purchase count and value for the identical
   period, with attribution window stated per platform.
-- Shopify Analytics "Sales attributed to marketing" report if available,
-  which shows Shopify's own channel-level attribution and is the closest
-  thing to a neutral third read between the platforms' self-reported numbers.
+- Shopify Analytics **Sales attributed to marketing** counts per platform for
+  that same period and store timezone, with the exported attribution basis
+  named. This is the helper's `shopify_attributed_orders` input.
+- Without the Shopify Analytics attribution export, this skill can reconcile
+  against the total but cannot issue a per-platform attribution verdict.
 - Without a Shopify order total for the same period, this skill has nothing
   to reconcile platform numbers against and will not proceed to a verdict.
 
 ## Analysis workflow
 
-1. Run `../scripts/order_ad_reconciliation.py` with the Shopify order total
-   and each platform's reported count and value for the period; it returns
-   the combined platform total, the overlap implied against the Shopify
-   total, and the discrepancy percentage per platform.
-2. Read the discrepancy percentage per platform against
-   `orders.discrepancy_flag`, not the combined figure, since one platform can
-   be healthy while another is inflated.
-3. If Shopify's own "Sales attributed to marketing" report was supplied,
-   compare its per-channel order count against each platform's self-reported
-   count; a platform reporting meaningfully more than Shopify's own
-   attribution credits it is the platform to distrust first.
-4. Check whether `Source` in the Shopify orders export shows a
-   disproportionate share of orders with no UTM or referrer data; unattributed
-   orders inflate the gap between "total orders" and "orders any platform
-   could plausibly claim" and should be named as a separate bucket, not
-   folded into either platform's discrepancy.
-5. State, per platform, whether the discrepancy is inside the range explained
-   by legitimate multi-touch overlap (both platforms touched the same
-   customer journey) versus a discrepancy too large for overlap alone to
-   explain.
-6. Where value, not just count, is supplied, repeat the discrepancy check on
-   revenue, since a platform can match on order count and still overstate
-   value through a different currency or a promo-inclusive total.
-7. Conclude with a recommended source of truth for the period's headline
-   revenue number: Shopify's own total, stated plainly as the one number that
-   cannot double-count.
+1. Run `../scripts/order_ad_reconciliation.py` with the Orders export and a
+   platform report containing platform purchases, value, the corresponding
+   Shopify Analytics attributed-order count, and the declared attribution
+   basis. It deduplicates paid Orders by `Name` and reports a descriptive gap;
+   it does not infer causal credit, incrementality, or a budget action.
+2. Confirm the same period, store timezone, paid status, currency, and
+   attribution settings before reading the gap.
+3. Use `orders.discrepancy_flag` only as a count-review threshold, not as a
+   universal healthy/distrust verdict.
+4. Without the Shopify Analytics channel count, return `needs_data` for that
+   platform rather than infer paid attribution from Orders `Source`.
+5. Repeat value reconciliation only where matching Shopify channel-attributed
+   value and platform value are supplied; otherwise mark it `needs_data`.
+6. Use Shopify's total for headline revenue because platform totals can
+   overlap.
 
 ## Decision rules
 
-- Platform discrepancy (its reported count versus Shopify-attributed count
-  for that channel) exceeds `orders.discrepancy_flag`: `distrust_for_
-  budgeting`, name the platform and the gap in absolute orders.
-- Platform discrepancy within `orders.discrepancy_flag`: `healthy`, usable
-  for a platform-level ROAS read alongside, not instead of, the Shopify
-  total.
-- Combined platform total exceeds Shopify's total order count: expected and
-  not itself a flag; only a PER-PLATFORM discrepancy against Shopify's own
-  channel attribution is a flag.
-- Unattributed order share (no `Source`, no UTM) is large enough to
-  materially affect the reconciliation: `needs_data`, name the share and say
-  the reconciliation is incomplete without better attribution capture.
-- No Shopify order total supplied for the same period: `needs_data`, no
-  reconciliation produced.
+- A helper count gap over `orders.discrepancy_flag`: `review`, with direction
+  and absolute-order gap. It is not a budget instruction.
+- A helper count gap within the floor: `within_review_floor`, not proof of
+  healthy attribution.
+- Without Shopify channel attribution, period/timezone alignment, or the
+  exact mapping used by the helper: `needs_data` for a platform verdict.
 
 ## Output format
 

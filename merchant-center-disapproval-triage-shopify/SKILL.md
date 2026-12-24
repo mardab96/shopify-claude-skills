@@ -5,7 +5,7 @@ description: Sorts a pasted Google Merchant Center diagnostics export into a fix
 
 # Merchant Center Disapproval Triage
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -48,8 +48,9 @@ disapproval happens).
    than a data error (see step 5); missing return policy maps to the store's
    Shopify Markets or policy page settings feeding the channel app; image
    policy usually maps to the primary product image itself.
-4. Roll up affected item counts by category so the store fixes the highest-
-   volume cause first, not the first row on the page.
+4. Roll up affected issue instances by category. Counts may overlap across
+   issue groups unless item identifiers were deduplicated; prioritize the
+   largest observed category, not a generic ranking.
 5. For any item where a fix date was supplied, check whether
    `merchant.reprocessing_days` has elapsed since the fix. If not, the item
    is `pending_reprocess`, not still broken, and should not be treated as a
@@ -72,9 +73,7 @@ disapproval happens).
 
 ## Decision rules
 
-- Issue maps to missing GTIN: `fix`, edit `Variant Barcode` in Shopify, this
-  is usually the single highest-volume cause per
-  `merchant.top_disapproval_reasons`.
+- Issue maps to missing GTIN: `fix`, edit `Variant Barcode` in Shopify.
 - Issue maps to price or availability mismatch, fix date supplied, less than
   `merchant.reprocessing_days` elapsed: `pending_reprocess`, not a failed
   fix.
@@ -94,8 +93,8 @@ disapproval happens).
 
 ## Output format
 
-Summary line: total disapproved/affected items, top category by volume,
-share `pending_reprocess`.
+Summary line: affected issue instances (which may overlap across issue groups),
+largest observed category, share `pending_reprocess`.
 
 Table, one row per category:
 

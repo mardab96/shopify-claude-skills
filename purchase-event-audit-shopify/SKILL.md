@@ -5,7 +5,7 @@ description: Matches Shopify order counts against ad platform purchase events fo
 
 # Purchase Event Audit
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -17,10 +17,10 @@ checkout extension update, a cookie consent banner change, or a Shopify app
 install that could have broken a tracking script, and on a recurring cadence
 for any account spending real budget on paid social or Google, since silent
 pixel decay is common and invisible from inside the ad platform's own UI.
-This skill checks whether events matched at all; it does not reconcile
-multi-channel revenue totals (`orders-versus-ad-platform-shopify`) and it
-does not diagnose a window mismatch specifically
-(`attribution-window-read-shopify`).
+This skill reads aggregate attribution coverage, not whether individual events
+fired or matched orders. It does not reconcile multi-channel revenue totals
+(`orders-versus-ad-platform-shopify`) and does not diagnose a window mismatch
+specifically (`attribution-window-read-shopify`).
 
 ## Required input
 
@@ -43,19 +43,16 @@ does not diagnose a window mismatch specifically
    the excluded count.
 3. Take the ad platform's reported purchase count for the identical range and
    the stated attribution window.
-4. Compute the match rate: ad platform purchase count divided by adjusted
-   Shopify order count, expressed as a percentage.
-5. Compare the match rate against `purchase.event_match_rate_floor`.
-6. If a match rate below the floor is found, check whether `Source` in the
-   Shopify export shows an unusually high share of orders with no referrer
-   or a direct/none source in the window under review; a spike there often
-   correlates with a broken client-side pixel rather than a platform
-   under-count, though this skill states this as a correlation to check, not
-   a diagnosis.
-7. Where both a purchase count AND a purchase value were supplied, separately
-   check value on orders that DID match, against `purchase.
-  value_mismatch_flag`, since a healthy count match can still hide a currency
-  or tax-inclusion gap in reported value.
+4. Compute attribution coverage: ad platform purchase count divided by adjusted
+   Shopify order count, expressed as a percentage. This aggregate ratio does
+   not establish corresponding event firing or matched orders.
+5. Compare the coverage rate against `purchase.event_match_rate_floor`.
+6. If coverage is below the floor, check whether `Source` in the Shopify export
+   shows an unusually high share of orders with no referrer or direct/none
+   source. This is a correlation to investigate, not a pixel diagnosis.
+7. If both purchase count and value were supplied, compare aggregate values
+   separately and label value conclusions as attribution coverage, not matched-
+   order value.
 8. Name where the event is installed before naming a cause. In Shopify the
    purchase event reaches an ad platform through one of three places, and
    they fail differently: a channel app (the Google & YouTube app or the

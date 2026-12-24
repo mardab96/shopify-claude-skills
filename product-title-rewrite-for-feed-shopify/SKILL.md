@@ -5,7 +5,7 @@ description: Rewrites Shopify product titles so the front-loaded characters that
 
 # Product Title Rewrite For Feed
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -65,8 +65,8 @@ that already fired (`merchant-center-disapproval-triage-shopify`).
 
 ## Decision rules
 
-- Original title exceeds `feed.title_max_chars`: `rewrite`, always, since
-  Google Merchant Center truncates on ingestion, not just in the UI.
+- Original title exceeds `feed.title_max_chars`: `rewrite` to remain within the
+  pack's feed-title limit.
 - Differentiator falls after `feed.title_front_load_chars`: `rewrite`, since
   the shopper never sees it in the ad tile.
 - Marketing adjective occupies the first word: `rewrite`, replace with the

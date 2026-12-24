@@ -163,7 +163,7 @@ def protected_values(thresholds_text: str) -> dict[str, str]:
     (an order number, a SKU, a date). "days" and "hours" are included here
     (unlike the ad-creative pack's list) because this pack's own denominators
     table warns that a lag or window figure is exactly the kind of number
-    that drifts between a skill and thresholds.md if repeated as prose.
+    that drifts between a skill and shopify-thresholds.md if repeated as prose.
     """
     protected: dict[str, str] = {}
     for match in re.finditer(
@@ -177,9 +177,9 @@ def protected_values(thresholds_text: str) -> dict[str, str]:
 
 def pack_gates(paths: list[Path], root: Path) -> list[str]:
     problems: list[str] = []
-    thresholds = root / "references" / "thresholds.md"
+    thresholds = root / "references" / "shopify-thresholds.md"
     if not thresholds.exists():
-        return ["references/thresholds.md is missing; every skill cites it"]
+        return ["references/shopify-thresholds.md is missing; every skill cites it"]
 
     thresholds_text = thresholds.read_text(encoding="utf-8")
     known_keys = {
@@ -219,7 +219,7 @@ def pack_gates(paths: list[Path], root: Path) -> list[str]:
                 if value_restated(value, normalised):
                     problems.append(
                         f"{rel}: restates the value '{value}', which belongs to "
-                        f"`{owner}` in references/thresholds.md. Cite the key instead"
+                        f"`{owner}` in references/shopify-thresholds.md. Cite the key instead"
                     )
 
     for path in paths:
@@ -251,7 +251,7 @@ def pack_gates(paths: list[Path], root: Path) -> list[str]:
             cited |= set(re.findall(r"`([a-z_]+\.[a-z_]+)`", path.read_text(encoding="utf-8")))
     for key in sorted(known_keys - cited):
         problems.append(
-            f"references/thresholds.md defines `{key}` and no skill, AGENTS.md or "
+            f"references/shopify-thresholds.md defines `{key}` and no skill, AGENTS.md or "
             "README.md cites it. Wire it in or delete it"
         )
 

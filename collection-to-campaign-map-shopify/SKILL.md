@@ -5,7 +5,7 @@ description: Maps Shopify collections to a proposed ad campaign or ad set struct
 
 # Collection To Campaign Map
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when

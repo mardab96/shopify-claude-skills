@@ -5,7 +5,7 @@ description: Counts how many products in a Shopify catalog export share an ident
 
 # Variant And Duplicate Audit
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 The deterministic counting for this skill runs through
 `../scripts/duplicate_title_audit.py`; this skill produces the classification

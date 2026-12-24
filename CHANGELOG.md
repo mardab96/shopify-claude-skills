@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 - 2026-10-12
+
+- README install block no longer copies repo-only files into `~/.claude/skills`.
+- 7 worked examples labelled as illustrative.
+- Renamed: `references/thresholds.md` is now `references/shopify-thresholds.md`, because other packs ship a file with the old name and a shared install overwrote one with another. Skills, helpers, README, AGENTS and the validator cite the new name; the values are unchanged. Upgrading: before deleting a `thresholds.md` already in `~/.claude/skills/references/`, check which pack it came from (compare with each cloned pack, for example with `shasum`). Nothing here deletes it for you.
+- Catalog title audit now treats missing export data as `needs_data`; order reconciliation requires named Shopify Analytics attribution evidence, not Orders `Source`, and reports only descriptive count gaps.
+
+- 2026-12-24: both helpers leave out a `Total` row and say so. Before, it was read as one more product or one more ad platform.
+- 2026-12-24: `duplicate_title_audit.py` stops with `needs_data` when no product is marked active. Before, it printed a 0% share that looked like a pass.
+
 ## 1.0.0 - 2026-09-03
 
 Initial release. 15 Claude Skills for running a Shopify store's paid

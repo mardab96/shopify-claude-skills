@@ -94,7 +94,7 @@ Two scripts do the counting two skills must not do by eye.
 
 - `variant-and-duplicate-audit-shopify` runs
   `scripts/duplicate_title_audit.py`, which reads
-  `feed.duplicate_title_share` from `references/thresholds.md` at run time
+  `feed.duplicate_title_share` from `references/shopify-thresholds.md` at run time
   and groups a Shopify Products export by `Handle` and `Title` to find real
   duplicate listings. The script produces the count; the skill produces the
   classification (legitimate variant versus real duplicate) and the verdict.
@@ -106,13 +106,13 @@ Two scripts do the counting two skills must not do by eye.
   narrative verdict, including whether a discrepancy is plausible multi-touch
   overlap.
 
-Both scripts parse their threshold values out of `references/thresholds.md`
+Both scripts parse their threshold values out of `references/shopify-thresholds.md`
 at run time rather than carrying their own copies, so changing a number
 there changes the scripts. `scripts/selftest.py` asserts that agreement.
 
 ## Thresholds
 
-`references/thresholds.md` is the only home for a number. A skill cites the
+`references/shopify-thresholds.md` is the only home for a number. A skill cites the
 key. A script names, in its docstring, the keys it implements and the skill
 that owns the verdict. `scripts/validate-skills.py` fails the pack if a skill
 restates a pinned value, cites a key that does not exist, or cites a

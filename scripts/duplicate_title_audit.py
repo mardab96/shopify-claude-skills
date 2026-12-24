@@ -12,7 +12,7 @@ Reads a Shopify Products export (Products > Export, CSV) and reports:
   - groups of handles that share an identical Title (a real duplicate
     listing, since Shopify treats each Handle as its own product)
   - the share of the active catalog involved in a duplicate-listing group,
-    read against `feed.duplicate_title_share` in references/thresholds.md
+    read against `feed.duplicate_title_share` in references/shopify-thresholds.md
 
 Run:
     python3 scripts/duplicate_title_audit.py [path/to/products.csv]
@@ -29,14 +29,14 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-THRESHOLDS = ROOT / "references" / "thresholds.md"
+THRESHOLDS = ROOT / "references" / "shopify-thresholds.md"
 DEFAULT_CSV = ROOT / "examples" / "sample-products-export.csv"
 
 
 def parse_threshold_percent(key: str) -> float:
-    """Pull a bare percentage value for `key` out of thresholds.md.
+    """Pull a bare percentage value for `key` out of shopify-thresholds.md.
 
-    Matches the table row format shown in thresholds.md: a bolded percentage in the second column of the row whose first column is the key.
+    Matches the table row format shown in shopify-thresholds.md: a bolded percentage in the second column of the row whose first column is the key.
     Raises if the key is not found, so a renamed or deleted key fails loudly
     here rather than silently falling back to a stale default.
     """
@@ -48,9 +48,14 @@ def parse_threshold_percent(key: str) -> float:
     return float(match.group(1))
 
 
-def load_products(path: Path) -> list[dict]:
-    with path.open(newline="", encoding="utf-8") as handle:
-        return list(csv.DictReader(handle))
+def load_products(path: Path) -> tuple[list[dict], list[str]]:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        return list(reader), reader.fieldnames or []
+
+
+def normalized_title(title: str) -> str:
+    return " ".join(title.casefold().split())
 
 
 def audit(rows: list[dict]) -> dict:
@@ -59,10 +64,19 @@ def audit(rows: list[dict]) -> dict:
     # One representative row per Handle, since a multi-variant product
     # repeats its Handle and Title on every variant row.
     handle_title: dict[str, str] = {}
+    title_display: dict[str, str] = {}
     for row in active_rows:
         handle = row["Handle"].strip()
-        title = row["Title"].strip()
+        display_title = row["Title"].strip()
+        title = normalized_title(display_title)
+        if not handle or not title:
+            continue
+        if {handle.casefold(), title} <= {"total", "totals", "grand total"}:
+            # The export's own sum is not a product.
+            print(f"NOTE: totals row left out: {handle}", file=sys.stderr)
+            continue
         handle_title.setdefault(handle, title)
+        title_display.setdefault(title, display_title)
 
     total_active_products = len(handle_title)
 
@@ -71,7 +85,7 @@ def audit(rows: list[dict]) -> dict:
         title_to_handles[title].add(handle)
 
     duplicate_groups = {
-        title: sorted(handles)
+        title_display[title]: sorted(handles)
         for title, handles in title_to_handles.items()
         if len(handles) > 1
     }
@@ -96,8 +110,18 @@ def main() -> int:
         print(f"products export not found: {csv_path}")
         return 1
 
-    rows = load_products(csv_path)
+    rows, headers = load_products(csv_path)
+    missing = {"Handle", "Title", "Status"} - set(headers)
+    if missing:
+        print(f"needs_data: products export lacks required column(s): {', '.join(sorted(missing))}")
+        return 2
+    if not rows:
+        print("needs_data: products export has no product rows")
+        return 2
     result = audit(rows)
+    if not result["total_active_products"]:
+        print("needs_data: no product row has Status active with a Handle and Title; no share was computed")
+        return 2
     floor = parse_threshold_percent("feed.duplicate_title_share")
 
     print(f"Active products: {result['total_active_products']}")

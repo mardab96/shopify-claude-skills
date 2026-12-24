@@ -5,7 +5,7 @@ description: Checks whether a live Shopify discount or Shopify Markets price act
 
 # Discount And Promotion Sync
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -30,6 +30,8 @@ specifically about price and promo honesty over the promo's own window.
   ad).
 - If Shopify Markets is in use: the price list for the specific market the
   ad targets.
+- For each checked market, an observed checkout price or checkout test for the
+  affected product and discount.
 - Without the discount's actual configured dates and the feed's current
   price, this skill will not assume a promotion synced correctly just
   because it was set up correctly; setup and live sync are different
@@ -42,17 +44,15 @@ specifically about price and promo honesty over the promo's own window.
    to cover timezone differences between Shopify's discount timezone and the
    ad platform's reporting timezone.
 2. Compare the discount's resulting price (base price minus discount value,
-   or the automatic discount's stated resulting price) against the price
-   currently shown in the feed or the live ad.
+   or the automatic discount's stated resulting price), the price currently
+   shown in the feed or live ad, and the observed checkout price.
 3. Where a mismatch exists, check whether it falls inside
    `channel.feed_sync_lag_hours` of the discount's start or end date; a
    mismatch inside that window since the discount just started or just
    ended is a sync-timing gap, not a policy violation yet.
 4. Where a mismatch persists past `channel.feed_sync_lag_hours` from either
    boundary, apply `discount.price_mismatch_flag`: this is a live policy
-   risk, since Shopify Ads, Google Shopping and Meta catalog policies all
-   require the advertised price to match the price a shopper is actually
-   charged.
+   risk only when the feed/ad price differs from the observed checkout price.
 5. For Shopify Markets stores, repeat the price comparison per targeted
    market, since a single "the price is right" check on the default market
    can hide a mismatch in a market the ad specifically targets.
@@ -81,6 +81,8 @@ specifically about price and promo honesty over the promo's own window.
 - Shopify Markets price for the ad's targeted market differs from what was
   checked on the default market: `needs_data` on markets not individually
   verified, `policy_risk` on any market individually confirmed mismatched.
+- Checkout price not observed for a checked market: `needs_data` for whether
+  checkout honors the advertised price; do not infer it from configuration.
 - No discount configuration or no current feed/ad price supplied:
   `needs_data`.
 
@@ -99,15 +101,17 @@ discount, price or ad is edited by this skill).
 
 ## Practical example
 
+Illustrative made-up case, not a real account.
+
 Automatic discount: 25% off, configured 2026-08-25 to 2026-08-31, store
 timezone. Checked on 2026-09-02.
 
 The discount ended 2026-08-31, two days before this check, well outside
-`discount.promo_window_days` (the discount's own window plus 1 day on each
+`discount.promo_window_days` (the discount's own window plus one day on each
 side, so the buffer closed 2026-09-01). The feed still shows the discounted
-price for the affected collection: `policy_risk`, named as the priority
-finding, since the ad is currently promising a price checkout will not
-charge, for every shopper who lands on it today.
+price for the affected collection, and a checkout test observed the regular
+price: `policy_risk`, named as the priority finding, since the ad is currently
+promising a price checkout will not charge for a shopper who lands on it today.
 
 Default market price checked and confirmed mismatched (discounted price
 still showing); the store's second configured market (a Shopify Markets

@@ -71,7 +71,7 @@ approval counts and last sync time.
 **Used by:** `sales-channel-connection-check-shopify`.
 
 **What to paste:** the fields named in `channel.connection_health_fields` in
-`references/thresholds.md`: feed status, product approval count, last
+`references/shopify-thresholds.md`: feed status, product approval count, last
 successful sync timestamp. A screenshot transcribed as text works as well as
 a copy-paste.
 

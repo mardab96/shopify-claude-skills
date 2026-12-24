@@ -5,7 +5,7 @@ description: Reads Shopify refund and cancellation data against orders already c
 
 # Refund And Subscription Adjustment
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -26,12 +26,10 @@ the original count was roughly right and asks what happened after.
 - A Shopify Orders export (Orders > Export) for the period being scaled on,
   with `Name`, `Created at`, `Total`, `Refunded Amount`, `Cancelled at`,
   `Financial Status`. See `../references/shopify-exports.md`.
-- For subscription stores: whatever export the store's subscription app
-  provides for cancellations and downgrades in the same window (this pack
-  does not name a specific app, since Shopify subscriptions run through
-  third-party apps with their own export formats; paste whatever columns are
-  available: subscription ID, original order, cancellation date, reason if
-  captured).
+- For subscription stores: an export with subscription ID, original order,
+  cancellation date, billing cadence, expected renewal date, and renewal
+  value, or an actual missed-billing record. The pack does not name a specific
+  app because subscription apps have their own export formats.
 - Without a `Refunded Amount` or cancellation export, this skill will not
   estimate a refund rate from category norms; it says the adjustment cannot
   be computed and reports the gross figure as gross, explicitly unadjusted.
@@ -44,11 +42,10 @@ the original count was roughly right and asks what happened after.
 2. From the Shopify Orders export, sum `Refunded Amount` and identify orders
    with `Financial Status` showing a full or partial refund, within
    `refund.adjustment_window_days` of the original order date.
-3. For subscription cancellations, match cancellation dates to original
-   orders within the same window and estimate lost recurring value: at
-   minimum, the value of the cancelled renewal that would have been expected
-   in that window, stated as an estimate, not a guarantee of what would have
-   renewed.
+3. For subscription cancellations, match cancellation dates to original orders
+   and establish an expected renewal in the review window from billing cadence,
+   expected renewal date, and renewal value. Without those fields or an actual
+   missed-billing record, mark that subscription adjustment `needs_data`.
 4. Compute the adjusted revenue: original counted revenue minus refunds minus
    estimated lost subscription value from step 3.
 5. Compute the share of originally counted purchases that were later
@@ -74,9 +71,9 @@ the original count was roughly right and asks what happened after.
   itself.
 - No refund or cancellation export supplied: `needs_data`, gross figure
   reported as gross, explicitly unadjusted, no verdict on materiality.
-- Subscription cancellation value estimated rather than confirmed by an
-  actual missed-renewal record: confidence `low` on that portion of the
-  adjustment, stated in the same line as the number.
+- Subscription cancellation value without a documented expected renewal or
+  actual missed-billing record: `needs_data`; do not estimate lost recurring
+  value from the cancellation date alone.
 
 ## Output format
 

@@ -5,7 +5,7 @@ description: Reads a Shopify Analytics checkout funnel report and a PageSpeed re
 
 # Theme Speed And Checkout Friction
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -26,10 +26,10 @@ itself, which is the earlier skill's job.
   reached checkout, completed order), for the period and, if possible,
   segmented by paid versus organic traffic. See
   `../references/shopify-exports.md`.
-- A PageSpeed Insights result for the cart page or checkout step if the
-  theme renders a custom cart page (native Shopify Checkout itself is not
-  independently measurable by PageSpeed; note this limitation rather than
-  working around it).
+- A PageSpeed Insights mobile result for the cart page or checkout step if the
+  theme renders a custom cart page, including Largest Contentful Paint (LCP) in
+  seconds. Native Shopify Checkout itself is not independently measurable by
+  PageSpeed; note this limitation rather than working around it.
 - Without a funnel report, this skill cannot locate WHICH step is losing
   visitors and will not guess which one from a single completed-order rate
   alone.
@@ -44,12 +44,8 @@ itself, which is the earlier skill's job.
 3. If the report is segmented by paid versus organic, compare the same
    step-by-step rates between the two; a step where paid trails organic by a
    wide margin is more informative than the blended rate alone.
-4. If a PageSpeed result for the cart step was supplied, check it against
-   `theme.speed_budget_seconds`, which is a looser, practical budget than
-   the strict Core Web Vitals floor used earlier in the funnel, since a
-   returning-to-cart visitor has already committed more than a first-time
-   product page visitor and tolerates a little more load time before
-   abandoning.
+4. If a PageSpeed result for the cart step was supplied, compare its mobile LCP
+   in seconds against `theme.speed_budget_seconds`.
 5. Where checkout itself (not a custom cart page) is the step losing
    visitors, note that Shopify's own checkout is not directly theme-editable
    outside Shopify Plus, and the fix path shifts to payment methods offered
@@ -72,11 +68,10 @@ itself, which is the earlier skill's job.
   `fix_speed`, independent of the abandonment-rate verdict, since a slow
   cart and a high-friction checkout are different problems that can
   co-occur.
-- Paid-traffic rate at a given step trails organic by a wide, clearly stated
-  margin in the same report: named explicitly as the step to prioritize,
-  since a universal problem (same rate for both) points at the theme or
-  checkout config, while a paid-only gap points at audience quality or
-  ad-to-page mismatch instead.
+- Paid-traffic rate at a given step trails organic by at least
+  `checkout.paid_organic_step_gap` relative to organic in the same report:
+  name that step to prioritize. Smaller differences are context, not a
+  diagnosis.
 - No funnel report supplied: `needs_data`, no bottleneck named.
 - Bottleneck traced to native Shopify Checkout rather than a custom cart
   page: named as `checkout_config`, with candidate causes listed as
@@ -98,6 +93,8 @@ Then `What this could not see`, `Missing data`, `Approval gates` (no theme
 file, checkout setting or payment method is changed by this skill).
 
 ## Practical example
+
+Illustrative made-up case, not a real account.
 
 Funnel report, one week, paid traffic segment: 1,200 sessions, 310
 add-to-cart (25.8%), 298 reached checkout (96.1% of add-to-cart), 71

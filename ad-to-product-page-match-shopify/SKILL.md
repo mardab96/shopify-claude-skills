@@ -5,7 +5,7 @@ description: Checks a specific ad's headline, offer and hero image against the S
 
 # Ad To Product Page Match
 
-All numeric thresholds cited here live in `../references/thresholds.md`.
+All numeric thresholds cited here live in `../references/shopify-thresholds.md`.
 Export instructions live in `../references/shopify-exports.md`.
 
 ## Use this skill when
@@ -70,7 +70,8 @@ campaign's life (`discount-and-promotion-sync-shopify`).
   this ad is measuring an audience's interest in a promise the page does not
   keep, so a healthy CTR here should not be read as a healthy ad.
 - Price mismatch traced to a live discount not reflected in the base page
-  price: `route_to_discount_sync`, name the specific discount if known.
+  price: overall `hold`; additionally `route_to_discount_sync` for the price
+  component, naming the specific discount if known.
 - Either the ad copy or the page's above-fold content was not supplied:
   `needs_data`, no verdict.
 
@@ -90,6 +91,8 @@ Then `What this could not see`, `Missing data`, `Approval gates` (no ad or
 page is edited by this skill).
 
 ## Practical example
+
+Illustrative made-up case, not a real account.
 
 Ad: "30% off our best-selling wool blanket, this week only", hero image
 shows the blanket in charcoal grey. Landing page: product title "Merino Wool
